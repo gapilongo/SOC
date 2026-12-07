@@ -20,7 +20,7 @@ ARG BASE_IMAGE=
 
 # The base image, pinned by digest (tag kept for readability; Dependabot bumps
 # both). Only pulled when BASE_IMAGE is empty.
-FROM python:3.11-slim@sha256:65bd3d9f1d7fa268dd1909973ba7eb4bdf41f6dcf2cfbe76ba9528b170f3fd79 AS python-base
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS python-base
 
 # ---------------------------------------------------------------------------
 # Builder: install the hash-locked dependency set into a virtualenv and the
