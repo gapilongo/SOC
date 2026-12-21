@@ -4,61 +4,176 @@
   "author": "LG-SOTF maintainers",
   "role": "Document Creator",
   "timestamp": "2026-11-07T00:00:00Z",
-  "last_updated": "2026-11-07T00:00:00Z",
-  "version": 1,
+  "last_updated": "2026-12-21T00:00:00Z",
+  "version": 2,
   "tooling": "Written by hand and reviewed in pull requests; docs/security.md, section 9",
   "statements": [
     {
       "vulnerability": {
-        "name": "CVE-2026-76844",
-        "description": "zlib: heap buffer overflow in gz_write() after a failed write()"
-      },
-      "timestamp": "2026-11-07T00:00:00Z",
-      "products": [
-        {
-          "@id": "pkg:oci/lg-sotf",
-          "subcomponents": [{ "@id": "pkg:deb/debian/zlib1g" }]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "The flaw is in zlib's gzip file API (gzwrite/gzprintf). The only zlib user in the image is CPython's zlib module, which calls the deflate/inflate stream API; Python's gzip module implements the file format in Python on top of it. No process in the image calls gzwrite or gzprintf. Fixed in Debian zlib 1:1.3.dfsg+really1.3.1-1+deb13u1, which the next python:3.11-slim digest bump brings in."
-    },
-    {
-      "vulnerability": {
         "name": "CVE-2026-85091",
-        "description": "zlib: heap buffer overflow in gz_vacate() on non-blocking gzwrite()"
+        "description": "zlib: heap buffer overflow in gz_vacate() after a failed gzwrite()"
       },
-      "timestamp": "2026-11-07T00:00:00Z",
+      "timestamp": "2026-12-21T00:00:00Z",
       "products": [
-        {
-          "@id": "pkg:oci/lg-sotf",
-          "subcomponents": [{ "@id": "pkg:deb/debian/zlib1g" }]
-        },
         {
           "@id": "pkg:oci/lg-sotf-frontend",
-          "subcomponents": [{ "@id": "pkg:apk/alpine/zlib" }]
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/zlib"
+            }
+          ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "The flaw is in zlib's gzip file API (gz_vacate, reached through gzwrite/gzprintf on a non-blocking descriptor). The backend uses zlib only through CPython's deflate/inflate stream bindings; the frontend's nginx gzip filter calls deflate() directly. Neither image calls gzwrite or gzprintf. Fixed in the next base-image digests (Debian deb13u1, Alpine zlib 1.3.2-r1)."
+      "impact_statement": "The flaw is in zlib's gzip file API (gz_vacate, reached through gzwrite/gzprintf after a failed write). No binary in the frontend image imports a gz* function: nginx's gzip filter and apk call deflate() and inflate() directly. The backend image is no longer listed: its Debian zlib1g carries the fix (1:1.3.dfsg+really1.3.1-1+deb13u1) since the base-image digest of 2026-12-21. The fix is in Alpine zlib 1.3.2-r1; nginxinc/nginx-unprivileged:1.31-alpine-slim, last built on 2026-10-19, does not carry it yet, and the next base-image digest brings it in."
     },
     {
       "vulnerability": {
         "name": "CVE-2026-107891",
         "description": "musl: integer overflows in regcomp() with an untrusted regular expression"
       },
-      "timestamp": "2026-11-07T00:00:00Z",
+      "timestamp": "2026-12-21T00:00:00Z",
       "products": [
         {
           "@id": "pkg:oci/lg-sotf-frontend",
-          "subcomponents": [{ "@id": "pkg:apk/alpine/musl" }, { "@id": "pkg:apk/alpine/musl-utils" }]
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/musl"
+            },
+            {
+              "@id": "pkg:apk/alpine/musl-utils"
+            }
+          ]
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "impact_statement": "Only a regular expression supplied by an attacker reaches the overflow. In the frontend image nginx compiles its configuration's regexes with PCRE2, not musl regcomp, and the only musl regcomp callers are busybox grep and sed in the entrypoint, whose patterns are constants in docker/entrypoint.sh (environment values are matched as input, never compiled as patterns). Fixed in Alpine musl 1.2.6-r3, which the next nginx-unprivileged digest bump brings in."
+      "impact_statement": "Only a regular expression supplied by an attacker reaches the overflow. In the frontend image nginx compiles its configuration's regexes with PCRE2 and does not import regcomp; the only regcomp callers that run are busybox grep and sed in the entrypoint, whose patterns are constants in docker/entrypoint.sh (environment values are matched as input, never compiled as patterns). The fix is in Alpine musl 1.2.6-r3; nginxinc/nginx-unprivileged:1.31-alpine-slim, last built on 2026-10-19, does not carry it yet, and the next base-image digest brings it in."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-107494",
+        "description": "openssl: a QUIC peer queues RETIRE_CONNECTION_ID frames without limit (denial of service)"
+      },
+      "timestamp": "2026-12-21T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/lg-sotf-frontend",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/libcrypto3"
+            },
+            {
+              "@id": "pkg:apk/alpine/libssl3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in OpenSSL's own QUIC stack, which runs only for a connection created with an OSSL_QUIC method. No binary in the frontend image imports one: nginx has its own QUIC transport and takes only the TLS handshake callbacks from OpenSSL (SSL_set_quic_tls_cbs), and busybox's ssl_client speaks TLS over TCP. The image's nginx.conf also configures no ssl or quic listener: it serves plain HTTP on port 8080 behind the TLS terminator. The fix is in Alpine openssl 3.5.10-r0; nginxinc/nginx-unprivileged:1.31-alpine-slim, last built on 2026-10-19, does not carry it yet, and the next base-image digest brings it in."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124709",
+        "description": "openssl: a QUIC server keeps the state of rejected streams for the life of the connection (memory leak)"
+      },
+      "timestamp": "2026-12-21T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/lg-sotf-frontend",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/libcrypto3"
+            },
+            {
+              "@id": "pkg:apk/alpine/libssl3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in OpenSSL's own QUIC stack, which runs only for a connection created with an OSSL_QUIC method. No binary in the frontend image imports one: nginx has its own QUIC transport and takes only the TLS handshake callbacks from OpenSSL (SSL_set_quic_tls_cbs), and busybox's ssl_client speaks TLS over TCP. The image's nginx.conf also configures no ssl or quic listener: it serves plain HTTP on port 8080 behind the TLS terminator. The fix is in Alpine openssl 3.5.9-r2; nginxinc/nginx-unprivileged:1.31-alpine-slim, last built on 2026-10-19, does not carry it yet, and the next base-image digest brings it in."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124747",
+        "description": "busybox: heap buffer overflow in wget when it resumes an FTP download"
+      },
+      "timestamp": "2026-12-21T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/lg-sotf-frontend",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The overflow needs busybox wget to resume a download from an FTP server. The only wget call in the frontend image is its health check, `wget -q -O /dev/null http://127.0.0.1:8080/healthz`: HTTP, to the container's own nginx on the loopback, without the resume option. Nothing else in the image runs wget. The fix is in Alpine busybox 1.37.0-r35; nginxinc/nginx-unprivileged:1.31-alpine-slim, last built on 2026-10-19, does not carry it yet, and the next base-image digest brings it in."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140044",
+        "description": "busybox: the busybox-extras-openrc service starts httpd as root with / as its document root"
+      },
+      "timestamp": "2026-12-21T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/lg-sotf-frontend",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The flaw is in the OpenRC service script of Alpine's busybox-extras-openrc package, which starts busybox httpd. The frontend image has neither that package nor busybox-extras nor OpenRC, and its busybox has no httpd applet; the container's only server is nginx, started by the image's entrypoint as uid 101. The fix is in Alpine busybox 1.37.0-r32; nginxinc/nginx-unprivileged:1.31-alpine-slim, last built on 2026-10-19, does not carry it yet, and the next base-image digest brings it in."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-38754",
+        "description": "busybox: ash reads past a buffer in ifsbreakup() while splitting an expansion into fields"
+      },
+      "timestamp": "2026-12-21T00:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:oci/lg-sotf-frontend",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The shell has to split attacker-chosen data into fields. In the frontend image ash runs two things: the entrypoint, once at start, whose expansions hold the container's environment variables set by the operator who deploys it, and the health check, a constant command. nginx serves static files and proxies /api; it starts no shell, so no request or other network input reaches ash. The fix is in Alpine busybox 1.37.0-r33; nginxinc/nginx-unprivileged:1.31-alpine-slim, last built on 2026-10-19, does not carry it yet, and the next base-image digest brings it in."
     }
   ]
 }

@@ -10,7 +10,7 @@
  * and the reason. The page passes axe in both themes, with the dialog open
  * and after the reopening, and fits a phone.
  */
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 import {
   API,
@@ -54,6 +54,22 @@ async function bearer(request: APIRequestContext): Promise<Record<string, string
 async function closureTier(request: APIRequestContext, auth: Record<string, string>, tier: 'off' | 'auto_full_audit'): Promise<void> {
   const r = await request.patch(`${API}/tenant/settings`, { data: { ai_closure: { tier } }, headers: auth });
   expect(r.status(), await r.text()).toBe(200);
+}
+
+/**
+ * Make the viewport end in the middle of the first entity link. The sticky decision dock then covers
+ * the upper half of that link; axe takes what is left of it as the target and measures it against the
+ * link of the next row (WCAG 2.5.8). How high the page is above that list depends on the run (ids and
+ * times wrap differently), so at 900 px the fold lands there on some days only, as on 21 December 2026.
+ */
+async function foldAcrossFirstEntity(page: Page): Promise<void> {
+  const link = page.getByRole('list', { name: 'Entities of the case' }).getByRole('link').first();
+  const top = await link.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  await page.setViewportSize({ width: 1440, height: Math.round(top) + 8 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const dock = await page.getByRole('region', { name: 'Your decision' }).evaluate((el) => el.getBoundingClientRect().bottom);
+  expect(dock, 'the dock ends inside the link').toBeGreaterThan(top);
+  expect(dock).toBeLessThan(top + 16);
 }
 
 test('an analyst reopens an alert the AI closed from its case page, with a reason', async ({ browser, request }) => {
@@ -129,6 +145,9 @@ test('an analyst reopens an alert the AI closed from its case page, with a reaso
     await expect(row).toHaveAttribute('data-role', 'linked');
     await expect(row.getByRole('button', { name: /^Flag/ })).toBeVisible();
     await assertAccessible(page, 'case page with reopen controls');
+    await foldAcrossFirstEntity(page);
+    await assertAccessible(page, 'case page with the decision dock across the first entity link');
+    await page.setViewportSize({ width: 1440, height: 900 });
     await row.getByRole('button', { name: /^Reopen/ }).click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Reopen alert' })).toBeDisabled();
