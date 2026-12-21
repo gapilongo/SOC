@@ -51,6 +51,11 @@ import { useCase } from './useCase';
 
 const LINK = 'text-link underline hover:text-link-hover';
 const SMALL = 'block text-xs text-muted';
+// A list row that holds a text link, one row under the other. The link is a 16 to 18 px line, under the
+// 24 px of WCAG 2.5.8, so the spacing has to carry the rule: 8 px above and below it (33 px from row to
+// row). 4 px was enough only while each link was whole. On the fold the sticky decision dock covers part
+// of a row, what is left of its link is the target, and its centre came within 24 px of the next link.
+const LINK_ROW = 'flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 border-b border-subtle py-2 text-ctl';
 const NONE: ReadonlySet<string> = new Set();
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -329,7 +334,7 @@ function SafetyNet({ c, userId }: { c: CaseOut; userId: string | null | undefine
           <h3 className="text-ctl font-semibold text-fg">{plural(linked.length, 'alert is', 'alerts are')} linked and left closed</h3>
           <ul className="mt-1.5">
             {linked.map((a) => (
-              <li key={a.id} data-linked-alert={a.id} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 border-b border-subtle py-1 text-ctl">
+              <li key={a.id} data-linked-alert={a.id} className={LINK_ROW}>
                 <SmallTag>Linked</SmallTag>
                 <AlertRef alert={a} />
                 <span className="text-xs text-muted">
@@ -537,7 +542,7 @@ function Touches({ c }: { c: CaseOut }) {
       ) : (
         <ul aria-label="Entities of the case" className="pt-1">
           {c.entities.map((e) => (
-            <li key={`${e.kind}:${e.value}`} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 border-b border-subtle py-1 text-ctl">
+            <li key={`${e.kind}:${e.value}`} className={LINK_ROW}>
               <span className="w-24 flex-none font-mono text-2xs font-medium uppercase tracking-label text-muted">{ENTITY_WORDS[e.kind] ?? humanize(e.kind)}</span>
               <Link to={alertsHref({ view: 'all', q: e.value })} title={`Alerts whose title names ${e.value}`} className={cx('min-w-0 break-all font-mono text-xs', LINK)}>
                 {e.value}

@@ -9,20 +9,42 @@
 # * The comment line right above each entry says who reviewed it and why.
 # * A "not affected" entry has a matching not_affected statement in security/vex.json, which is
 #   what customers' scanners read.
+#
+# State on 2026-12-21. The backend image (python:3.11-slim, digest d53230ba...) has no fixable
+# critical or high finding and needs no entry. Every entry below is for the frontend image only:
+# nginxinc/nginx-unprivileged:1.31-alpine-slim was last built on 2026-10-19 (digest a8cb0f33..., still
+# the newest of that tag and of mainline), so Alpine's fixes since then are not in any base we can pin.
+# Each entry was checked against that image (the symbols its binaries import, its busybox applets, what
+# docker/nginx.conf and docker/entrypoint.sh run). Remove an entry when a new base digest carries its fix.
 
-# not affected (security/vex.json): zlib gzip-file API only; nothing in the backend image calls
-# gzwrite/gzprintf. Debian fix deb13u1 is not in python:3.11-slim yet. Reviewed 2026-11-07 (maintainers).
-CVE-2026-76844 exp:2026-12-07
-# not affected (security/vex.json): zlib gz_vacate via gzwrite/gzprintf, unused by CPython and nginx.
-# Debian deb13u1 / Alpine 1.3.2-r1 are not in the pinned bases yet. Reviewed 2026-11-07 (maintainers).
-CVE-2026-85091 exp:2026-12-07
-# not affected (security/vex.json): musl regcomp with an attacker-supplied regex; the frontend
-# image compiles only constant patterns. Alpine musl 1.2.6-r3 is not in nginx-unprivileged yet.
-# Reviewed 2026-11-07 (maintainers).
-CVE-2026-107891 exp:2026-12-07
-# no fix in the base image yet: libzstd1 information disclosure, fixed in Debian 1.5.7+dfsg-1+deb13u1.
-# The newest python:3.11-slim (digest 61e01f72..., checked 2026-11-26) still ships 1.5.7+dfsg-1. The
-# backend does not link zstd itself (CPython 3.11 has no zstd module); it is pulled in by dpkg and apt.
-# Remove this entry when the base digest is bumped to an image that carries the fix.
-# Reviewed 2026-11-26 (maintainers).
-CVE-2026-124851 exp:2026-12-26
+# not affected (security/vex.json): zlib gz_vacate, reached through gzwrite/gzprintf. No binary in the
+# frontend image imports a gz* function: nginx and apk use deflate/inflate only. Alpine zlib 1.3.2-r1
+# is not in the base yet. (The backend's Debian zlib has the fix since the 2026-12-21 digest.)
+# Reviewed 2026-12-21 (maintainers).
+CVE-2026-85091 exp:2027-01-20
+# not affected (security/vex.json): musl regcomp with an attacker-supplied regex. Only busybox imports
+# regcomp among what runs (nginx compiles with PCRE2), and the entrypoint's grep and sed patterns are
+# constants. Alpine musl 1.2.6-r3 is not in the base yet. Reviewed 2026-12-21 (maintainers).
+CVE-2026-107891 exp:2027-01-20
+# not affected (security/vex.json): OpenSSL's own QUIC stack (unbounded RETIRE_CONNECTION_ID queue).
+# nginx brings its own QUIC transport and imports only OpenSSL's TLS callbacks for it; no binary
+# imports an OSSL_QUIC method, and nginx.conf has no ssl or quic listener (plain HTTP on 8080).
+# Alpine openssl 3.5.10-r0 is not in the base yet. Reviewed 2026-12-21 (maintainers).
+CVE-2026-107494 exp:2027-01-20
+# not affected (security/vex.json): OpenSSL's own QUIC stack (rejected streams are never freed). Same
+# reasoning as CVE-2026-107494. Alpine openssl 3.5.9-r2 is not in the base yet.
+# Reviewed 2026-12-21 (maintainers).
+CVE-2026-124709 exp:2027-01-20
+# not affected (security/vex.json): busybox wget, resuming an FTP download. The only wget call is the
+# health check, `wget -q -O /dev/null http://127.0.0.1:8080/healthz`: HTTP to the loopback, no resume.
+# Alpine busybox 1.37.0-r35 is not in the base yet. Reviewed 2026-12-21 (maintainers).
+CVE-2026-124747 exp:2027-01-20
+# not affected (security/vex.json): busybox httpd started by the busybox-extras-openrc service with /
+# as its document root. The image has no httpd applet, no busybox-extras and no OpenRC.
+# Alpine busybox 1.37.0-r32 is not in the base yet. Reviewed 2026-12-21 (maintainers).
+CVE-2026-140044 exp:2027-01-20
+# not affected (security/vex.json): busybox ash reads past a buffer while splitting an expansion into
+# fields. The shell runs the entrypoint once, on the operator's environment variables, and the constant
+# health check; no request or other network input reaches it. Alpine busybox 1.37.0-r33 is not in the
+# base yet. Reviewed 2026-12-21 (maintainers).
+CVE-2026-38754 exp:2027-01-20
